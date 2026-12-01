@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230284c7'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Arial,sans-serif' font-weight='900' font-size='15' fill='%23ffffff'%3ESA%3C/text%3E%3C/svg%3E" />
+        <link rel="icon" href="data:," />
+       <style>
+  .lumiere-stars-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: radial-gradient(circle at 28% 42%, #1b1812 0%, #0b0c10 58%, #050608 100%) !important;
+    overflow: hidden !important;
+    z-index: 9990 !important;
+    pointer-events: none;
+    display: none;
+  }
+
+  .lumiere-stars-backdrop.is-visible {
+    display: block;
+  }
+
+  .lumiere-star {
+    position: absolute;
+    border-radius: 9999px;
+    background: #fef08a;
+    animation: lumiereTwinkle var(--t, 3.4s) ease-in-out infinite;
+  }
+
+  @keyframes lumiereTwinkle {
+    0%, 100% {
+      opacity: 0.2;
+      transform: scale(0.85);
+    }
+    50% {
+      opacity: 0.95;
+      transform: scale(1.25);
+    }
+  }
+
+  .lumiere-login-stage {
+    position: relative;
+    z-index: 9999 !important;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  .lumiere-lamp-holder {
+    position: relative;
+    width: 340px;
+    height: 430px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .lumiere-beam-to-login {
+    position: absolute;
+    top: 120px;
+    left: 185px;
+    width: 440px;
+    height: 260px;
+    background: radial-gradient(
+      ellipse at 12% 48%,
+      rgba(250, 204, 21, 0.34) 0%,
+      rgba(245, 158, 11, 0.13) 46%,
+      transparent 76%
+    );
+    transform: rotate(-5deg);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    z-index: 1;
+  }
+
+  .lumiere-lamp-holder.lamp-lit .lumiere-beam-to-login {
+    opacity: 1;
+  }
+
+  .lumiere-lamp-art {
+    position: relative;
+    z-index: 2;
+    width: 330px;
+    height: 420px;
+    overflow: visible;
+  }
+
+  .lumiere-pull-cord {
+    cursor: pointer;
+    transform-box: fill-box;
+    transform-origin: top center;
+    transition: transform 0.16s ease;
+  }
+
+  .lumiere-pull-cord.is-pulled {
+    transform: translateY(10px);
+  }
+
+  .lumiere-form-glow {
+    box-shadow: -26px 0 56px rgba(250, 204, 21, 0.25), 0 22px 50px rgba(0, 0, 0, 0.68) !important;
+    border-color: rgba(250, 204, 21, 0.45) !important;
+    transition: box-shadow 0.3s ease, border-color 0.3s ease;
+  }
+
+  @media (max-width: 640px) {
+    .lumiere-login-stage {
+      flex-direction: column !important;
+      align-items: center !important;
+      gap: 10px !important;
+      padding: 8px 10px 20px !important;
+    }
+
+    .lumiere-lamp-holder {
+      width: 250px !important;
+      height: 265px !important;
+      margin-bottom: -10px;
+    }
+
+    .lumiere-lamp-art {
+      width: 245px !important;
+      height: 260px !important;
+    }
+
+    .lumiere-beam-to-login {
+      top: 86px !important;
+      left: 50% !important;
+      width: 320px !important;
+      height: 200px !important;
+      transform: translateX(-50%) rotate(6deg) !important;
+      background: radial-gradient(
+        ellipse at 50% 15%,
+        rgba(250, 204, 21, 0.34) 0%,
+        rgba(245, 158, 11, 0.12) 48%,
+        transparent 76%
+      ) !important;
+    }
+
+    .lumiere-form-glow {
+      box-shadow: 0 -14px 38px rgba(250, 204, 21, 0.24), 0 18px 38px rgba(0, 0, 0, 0.68) !important;
+    }
+  }
+</style>
+<script>
+(function mountExactLumiereLamp() {
+  let isLightOn = true;
+  let isSyncing = false;
+
+  function playCordSound(turnedOn) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(turnedOn ? 900 : 520, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(turnedOn ? 1420 : 250, ctx.currentTime + 0.065);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.075);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.08);
+    } catch (_) {}
+  }
+
+  function getStarsLayer() {
+    let layer = document.getElementById("lumiereStarsLayer");
+    if (layer) return layer;
+    layer = document.createElement("div");
+    layer.id = "lumiereStarsLayer";
+    layer.className = "lumiere-stars-backdrop";
+
+    for (let i = 0; i < 80; i++) {
+      const dot = document.createElement("span");
+      dot.className = "lumiere-star";
+      const size = (i % 4 === 0) ? 2.8 : (i % 2 === 0 ? 1.8 : 1.3);
+      dot.style.width = size + "px";
+      dot.style.height = size + "px";
+      dot.style.left = ((i * 41) % 100) + "%";
+      dot.style.top = ((i * 59) % 100) + "%";
+      dot.style.setProperty("--t", (2.4 + (i % 6) * 0.65) + "s");
+      dot.style.animationDelay = ((i % 10) * 0.3) + "s";
+      layer.appendChild(dot);
+    }
+    document.body.appendChild(layer);
+    return layer;
+  }
+
+  function getLoginContainer() {
+    const forms = [
+      document.querySelector("#studentLoginForm"),
+      document.querySelector("#studentRegisterForm"),
+      document.querySelector("form[id*='Login']"),
+      document.querySelector("form[id*='login']")
+    ].filter(Boolean);
+
+    for (const form of forms) {
+      let node = form.parentElement;
+      for (let step = 0; step < 5 && node && node !== document.body; step++) {
+        const rect = node.getBoundingClientRect();
+        const cs = window.getComputedStyle(node);
+        if (
+          rect.width >= 260 &&
+          rect.height >= 260 &&
+          cs.display !== "none" &&
+          cs.visibility !== "hidden" &&
+          !node.classList.contains("hidden")
+        ) {
+          return node;
+        }
+        node = node.parentElement;
+      }
+    }
+    return null;
+  }
+
+  function isShown(el) {
+    if (!el) return false;
+    let cur = el;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const st = window.getComputedStyle(cur);
+      if (st.display === "none" || st.visibility === "hidden" || cur.classList.contains("hidden")) {
+        return false;
+      }
+      cur = cur.parentElement;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 60 && r.height > 60;
+  }
+
+  function buildLamp(loginBox) {
+    const holder = document.createElement("div");
+    holder.className = "lumiere-lamp-holder lamp-lit";
+    holder.innerHTML = `
+      <div class="lumiere-beam-to-login"></div>
+      <svg class="lumiere-lamp-art" viewBox="0 0 240 310" width="330" height="420">
+        <defs>
+          <radialGradient id="lumiereShadeInner" cx="55%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="55%" stop-color="#eab308"/>
+            <stop offset="100%" stop-color="#854d0e"/>
+          </radialGradient>
+          <radialGradient id="lumiereBulbAura" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+            <stop offset="45%" stop-color="#facc15" stop-opacity="0.65"/>
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="lumiereMetalArm" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#71717a"/>
+            <stop offset="50%" stop-color="#3f3f46"/>
+            <stop offset="100%" stop-color="#18181b"/>
+          </linearGradient>
+        </defs>
+
+        <circle class="lumiere-aura" cx="158" cy="112" r="46" fill="url(#lumiereBulbAura)"/>
+
+        <ellipse cx="78" cy="282" rx="52" ry="10" fill="#18181b" stroke="#ca8a04" stroke-width="2"/>
+        <ellipse cx="78" cy="278" rx="42" ry="6" fill="#27272a"/>
+        <path d="M64 277 L69 262 L87 262 L92 277 Z" fill="url(#lumiereMetalArm)"/>
+        <circle cx="78" cy="262" r="6" fill="#eab308"/>
+
+        <line x1="78" y1="260" x2="112" y2="178" stroke="url(#lumiereMetalArm)" stroke-width="9" stroke-linecap="round"/>
+        <line x1="78" y1="260" x2="112" y2="178" stroke="#d4d4d8" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+
+        <circle cx="112" cy="178" r="10.5" fill="#27272a" stroke="#eab308" stroke-width="2.5"/>
+        <circle cx="112" cy="178" r="4" fill="#facc15"/>
+
+        <line x1="112" y1="178" x2="152" y2="92" stroke="url(#lumiereMetalArm)" stroke-width="8" stroke-linecap="round"/>
+        <line x1="112" y1="178" x2="152" y2="92" stroke="#e4e4e7" stroke-width="1.5" stroke-linecap="round" opacity="0.55"/>
+
+        <circle cx="152" cy="92" r="8" fill="#27272a" stroke="#eab308" stroke-width="2"/>
+
+        <path d="M108 100 C116 54, 196 54, 204 100 Z" fill="#27272a" stroke="#52525b" stroke-width="2"/>
+        <path d="M111 100 C142 108, 171 108, 201 100 C174 92, 138 92, 111 100 Z" class="lumiere-inner-shade" fill="url(#lumiereShadeInner)"/>
+
+        <circle class="lumiere-bulb" cx="158" cy="108" r="10.5" fill="#fef9c3" stroke="#f59e0b" stroke-width="1.5"/>
+
+        <g class="lumiere-pull-cord" title="Pull cord to toggle light">
+          <line x1="168" y1="104" x2="168" y2="178" stroke="#eab308" stroke-width="2.2"/>
+          <path d="M168 178 C162 186, 162 195, 168 198 C174 195, 174 186, 168 178 Z" fill="#facc15" stroke="#fef08a" stroke-width="1.2"/>
+        </g>
+      </svg>
+    `;
+
+    function applyState() {
+      holder.classList.toggle("lamp-lit", isLightOn);
+      const aura = holder.querySelector(".lumiere-aura");
+      const bulb = holder.querySelector(".lumiere-bulb");
+      const shade = holder.querySelector(".lumiere-inner-shade");
+      if (aura) aura.setAttribute("opacity", isLightOn ? "1" : "0");
+      if (bulb) bulb.setAttribute("fill", isLightOn ? "#fef9c3" : "#3f3f46");
+      if (shade) shade.setAttribute("opacity", isLightOn ? "1" : "0.18");
+      if (loginBox) loginBox.classList.toggle("lumiere-form-glow", isLightOn);
+    }
+
+    const cord = holder.querySelector(".lumiere-pull-cord");
+    const bulb = holder.querySelector(".lumiere-bulb");
+
+    function triggerToggle() {
+      isLightOn = !isLightOn;
+      playCordSound(isLightOn);
+      cord.classList.add("is-pulled");
+      setTimeout(() => cord.classList.remove("is-pulled"), 180);
+      applyState();
+    }
+
+    cord.addEventListener("click", triggerToggle);
+    if (bulb) {
+      bulb.style.cursor = "pointer";
+      bulb.addEventListener("click", triggerToggle);
+    }
+
+    applyState();
+    return holder;
+  }
+
+  function refreshStage() {
+    const stars = getStarsLayer();
+    const box = getLoginContainer();
+    const active = isShown(box);
+
+    stars.classList.toggle("is-visible", active);
+
+    if (!active || !box || !box.parentNode) {
+      const existingStage = document.querySelector(".lumiere-login-stage");
+      if (existingStage) existingStage.style.display = "none";
+      return;
+    }
+
+    let stage = document.querySelector(".lumiere-login-stage");
+    if (!stage) {
+      stage = document.createElement("div");
+      stage.className = "lumiere-login-stage";
+      box.parentNode.insertBefore(stage, box);
+      stage.appendChild(buildLamp(box));
+      stage.appendChild(box);
+    } else if (!stage.contains(box)) {
+      box.parentNode.insertBefore(stage, box);
+      stage.appendChild(box);
+    }
+
+    stage.style.display = "";
+    box.classList.toggle("lumiere-form-glow", isLightOn);
+  }
+
+  function safeRefreshStage() {
+    if (isSyncing) return;
+    isSyncing = true;
+    try {
+      refreshStage();
+    } finally {
+      setTimeout(() => { isSyncing = false; }, 140);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(safeRefreshStage, 150));
+  } else {
+    setTimeout(safeRefreshStage, 150);
+  }
+
+  document.addEventListener("click", () => {
+    setTimeout(safeRefreshStage, 120);
+    setTimeout(safeRefreshStage, 350);
+  });
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dropshipping Hub | SA DROPSHIPPING </title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="popup-kit.css">
+    
+    <style>
+        :root {
+            --bg-body: #f4f6f9;
+            --bg-header: #0b132b;
+            --bg-card: #ffffff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --accent-orange: #f59e0b;
+            --border-color: #e2e8f0;
+        }
+
+        * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Inter', sans-serif;
+}
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-dark);
+        }
+
+        header {
+            background-color: var(--bg-header);
+            color: #ffffff;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: white;
+        }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            background: var(--accent-orange);
+            color: #0b132b;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 18px;
+        }
+
+        .brand-text h1 {
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            line-height: 1;
+        }
+
+        .brand-text p {
+            font-size: 9px;
+            color: var(--accent-orange);
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            margin-top: 2px;
+        }
+
+        .main-container {
+            max-width: 1400px;
+            margin: 25px auto;
+            padding: 0 4%;
+        }
+
+        .content-header {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 18px 22px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .content-header h2 {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .content-header p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .total-pill {
+            background: #f1f5f9;
+            color: var(--text-dark);
+            font-size: 12px;
+            font-weight: 700;
+            padding: 7px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .product-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            cursor: pointer;
+        }
+
+        .product-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.06);
+        }
+
+        .product-img-box {
+            height: 200px;
+            background: #ffffff;
+            position: relative;
+            overflow: hidden;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 !important;
+        }
+
+        .product-img-box img,
+        .product-card img, 
+        .product-image img,
+        .card img {
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            object-fit: cover !important;
+            object-position: center !important;
+            transform: none !important;
+        }
+
+        /* Hide Wholesale badge */
+        .badge-tag,
+        .wholesale-badge,
+        [class*="badge"] {
+            display: none !important;
+        }
+
+        .product-info {
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .product-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 5px;
+        }
+
+        .product-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        .product-footer {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .price-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .price-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .price-val {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-dark);
+        }
+
+        .card-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-cart-sm {
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fcd34d;
+            padding: 8px 6px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .btn-buynow-sm {
+            background: var(--bg-header);
+            color: #ffffff;
+            border: none;
+            padding: 8px 6px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="brand" style="display: inline-flex; align-items: center; gap: 14px; text-decoration: none; flex-shrink: 0; padding: 2px 0;">
+                <div style="display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg" style="height:66px;width:74px;background:linear-gradient(145deg,#ffffff 0%,#f8fafc 100%);border-radius:14px;padding:4px 5px;border:1.5px solid rgba(56,189,248,0.45);box-shadow:0 6px 18px rgba(0,0,0,0.42);flex-shrink:0;display:block;">
+                      <defs>
+                        <linearGradient id="saBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#38bdf8"/>
+                          <stop offset="50%" stop-color="#0284c7"/>
+                          <stop offset="100%" stop-color="#1e40af"/>
+                        </linearGradient>
+                        <linearGradient id="saDarkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#0f172a"/>
+                          <stop offset="100%" stop-color="#1e293b"/>
+                        </linearGradient>
+                        <linearGradient id="saGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#f59e0b"/>
+                          <stop offset="100%" stop-color="#ea580c"/>
+                        </linearGradient>
+                      </defs>
+
+                      <!-- Globe Dome -->
+                      <path d="M52,90 A58,58 0 0,1 168,90 Z" fill="url(#saBlueGrad)"/>
+                      <path d="M74,50 Q86,42 96,53 Q92,66 78,64 Z" fill="#e0f2fe" opacity="0.9"/>
+                      <path d="M116,40 Q138,36 148,52 Q142,66 126,62 Q118,54 116,40 Z" fill="#e0f2fe" opacity="0.9"/>
+                      <path d="M134,66 Q152,64 158,80 L138,82 Z" fill="#e0f2fe" opacity="0.9"/>
+
+                      <!-- Dynamic Orbit Swooshes -->
+                      <path d="M20,100 C6,74 44,40 104,32 C54,46 28,72 38,92 C43,100 54,102 66,100 C46,110 26,110 20,100 Z" fill="url(#saBlueGrad)"/>
+                      <path d="M178,54 C198,68 198,94 172,108 C188,92 188,70 174,58 Z" fill="url(#saGoldGrad)"/>
+
+                      <!-- Bold SA Monogram Box -->
+                      <rect x="44" y="61" width="132" height="56" rx="10" fill="#ffffff"/>
+                      <text x="52" y="110" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="58" font-style="italic" fill="#090d16">S</text>
+                      <text x="106" y="110" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="58" font-style="italic" fill="url(#saBlueGrad)">A</text>
+
+                      <!-- Brand Subtitle inside Emblem -->
+                      <text x="110" y="136" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="23" letter-spacing="-0.3">
+                        <tspan fill="#090d16">Drop</tspan><tspan fill="#0284c7">shipping</tspan>
+                      </text>
+
+                      <!-- Worldwide Ribbon -->
+                      <line x1="20" y1="153" x2="42" y2="153" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+                      <rect x="46" y="143" width="128" height="20" rx="10" fill="url(#saDarkGrad)"/>
+                      <text x="110" y="156.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="11" letter-spacing="0.5" fill="#38bdf8">SHOP WORLDWIDE</text>
+                      <line x1="178" y1="153" x2="200" y2="153" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+
+                      <!-- Express Delivery Truck -->
+                      <line x1="68" y1="175" x2="94" y2="175" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+                      <line x1="62" y1="181" x2="94" y2="181" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>
+                      <line x1="72" y1="187" x2="94" y2="187" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+                      <rect x="96" y="169" width="30" height="19" rx="2.5" fill="url(#saBlueGrad)"/>
+                      <path d="M126,174 L137,174 L141,181 L141,188 L126,188 Z" fill="#090d16"/>
+                      <polygon points="128,176 135,176 138,180 128,180" fill="#ffffff"/>
+                      <circle cx="105" cy="190" r="4.2" fill="#090d16"/>
+                      <circle cx="105" cy="190" r="1.7" fill="#ffffff"/>
+                      <circle cx="134" cy="190" r="4.2" fill="#090d16"/>
+                      <circle cx="134" cy="190" r="1.7" fill="#ffffff"/>
+                    </svg>
+                </div>
+                <div style="display: flex; flex-direction: column; justify-content: center; line-height: 1.15;">
+                    <span style="color: #ffffff; font-size: 21px; font-weight: 900; letter-spacing: 0.3px; white-space: nowrap; text-shadow: 0 2px 6px rgba(0,0,0,0.35);">SA Dropshipping</span>
+                    <span style="color: #38bdf8; font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; margin-top: 4px;">DROPSHIPPING HUB</span>
+                </div>
+            </div>
+            </div>
+
+        <!-- Search Bar with Category Dropdown -->
+        <div style="display: flex; align-items: center; background: #0f172a; border: 1px solid #334155; border-radius: 8px; overflow: hidden; flex: 1; max-width: 420px; min-width: 240px;">
+            <select id="headerCategorySelect" onchange="filterDropshipCatalog()" style="background: #1e293b; color: #cbd5e1; border: none; padding: 8px 10px; font-size: 11px; outline: none; cursor: pointer; border-right: 1px solid #334155;">
+                <option value="all">All Categories</option>
+                <option value="Fashion & Apparel">Fashion & Apparel</option>
+                <option value="Electronics & Gadgets">Electronics & Gadgets</option>
+                <option value="Home & Kitchen">Home & Kitchen</option>
+                <option value="Accessories">Accessories</option>
+            </select>
+            <input type="text" id="headerSearchInput" placeholder="Keyword here..." onkeyup="filterDropshipCatalog()" style="background: transparent; border: none; padding: 8px 12px; color: #fff; font-size: 12px; width: 100%; outline: none;">
+            <button style="background: #1e293b; border: none; color: #94a3b8; padding: 8px 12px; cursor: pointer;"><i class="fas fa-search"></i></button>
+        </div>
+
+       <!-- Header Actions -->
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button onclick="openStudentAuthModal()" style="background: #f59e0b; color: #0b132b; font-weight: 700; padding: 7px 12px; border-radius: 6px; font-size: 12px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+                <i class="fas fa-user"></i> Log in / Sign up
+            </button>
+            <a href="index.html" style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; font-weight: 600; padding: 7px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; white-space: nowrap;">
+                <i class="fas fa-clock" style="color: #f59e0b;"></i> Track Order
+            </a>
+            <a href="location.html" style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; font-weight: 600; padding: 7px 12px; border-radius: 6px; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+                <i class="fas fa-envelope" style="color: #38bdf8;"></i> Contact Us
+            </a>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <main>
+            <!-- Single-Line Balanced Quick Dropshipping Process Bar -->
+            <div style="background: linear-gradient(90deg, #f8fafc 0%, #f1f5f9 100%); border: 1px solid #cbd5e1; border-radius: 14px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-x: auto; box-shadow: 0 3px 10px rgba(11, 19, 43, 0.05);">
+                
+                <!-- Left Title Pill -->
+                <div style="background: #0b132b; color: #ffffff; padding: 8px 14px; border-radius: 50px; font-size: 13px; font-weight: 800; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                    <span style="color: #f59e0b; font-size: 18px; line-height: 1;">⚡</span>
+                    <span>Quick <span style="color: #f59e0b;">Dropshipping</span> Process</span>
+                </div>
+
+                <!-- Middle 3 Steps in One Row -->
+                <div style="display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; flex-shrink: 0;">
+                    <div style="display: inline-flex; align-items: center; gap: 6px; background: #0b132b; color: #fff; padding: 7px 13px; border-radius: 50px; font-size: 12.5px; font-weight: 700; white-space: nowrap;">
+                        <span style="background: #f97316; color: #fff; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900;">1</span>
+                        <i class="fas fa-shopping-cart" style="color: #f59e0b; font-size: 17px;"></i>
+                        <span>Pick Product</span>
+                    </div>
+
+                    <i class="fas fa-arrow-right" style="color: #f97316; font-size: 16px;"></i>
+
+                    <div style="display: inline-flex; align-items: center; gap: 6px; background: #0b132b; color: #fff; padding: 7px 13px; border-radius: 50px; font-size: 12.5px; font-weight: 700; white-space: nowrap;">
+                        <span style="background: #f97316; color: #fff; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900;">2</span>
+                        <i class="fas fa-hand-holding-usd" style="color: #10b981; font-size: 17px;"></i>
+                        <span>Place COD Order</span>
+                    </div>
+
+                    <i class="fas fa-arrow-right" style="color: #f97316; font-size: 16px;"></i>
+
+                    <div style="display: inline-flex; align-items: center; gap: 6px; background: #0b132b; color: #fff; padding: 7px 13px; border-radius: 50px; font-size: 12.5px; font-weight: 700; white-space: nowrap;">
+                        <span style="background: #f97316; color: #fff; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900;">3</span>
+                        <i class="fas fa-shipping-fast" style="color: #f59e0b; font-size: 17px;"></i>
+                        <span>Fast Dispatch</span>
+                    </div>
+                </div>
+
+                <!-- Right Trust Pill -->
+                <div style="background: #0b132b; color: #ffffff; padding: 8px 14px; border-radius: 50px; font-size: 12.5px; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                    <i class="fas fa-shield-alt" style="color: #f59e0b; font-size: 16px;"></i>
+                    <span>Shop Easy</span>
+                    <span style="color: #94a3b8;">•</span>
+                    <span>Pay <strong style="color: #f59e0b;">COD</strong></span>
+                    <span style="color: #94a3b8;">•</span>
+                    <span>Get on Time</span>
+                </div>
+
+                <!-- Hidden counter so dropshipping.js doesn't throw null error -->
+                <span id="totalItemsBadge" style="display:none;"></span>
+            </div>
+
+            <div class="products-grid" id="dropshipProductsGrid">
+                <!-- Dynamically loaded via dropshipping.js -->
+            </div>
+        </main>
+    </div>
+<!-- Clean Dropshipping Footer -->
+    <footer style="background: #0b132b; color: #cbd5e1; border-top: 1px solid #1e293b; margin-top: 40px; padding: 32px 4% 20px;">
+        <div style="max-width: 1400px; margin: 0 auto;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 28px; padding-bottom: 24px; border-bottom: 1px solid #1e293b;">
+                
+                <!-- Column 1: Brand & Trust -->
+                <div>
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                        <span style="width: 30px; height: 30px; background: #f59e0b; color: #0b132b; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px;">P</span>
+                        <strong style="color: #ffffff; font-size: 14px; letter-spacing: 0.5px;">SA DROPSHIPPING</strong>
+                    </div>
+                    <p style="font-size: 12px; color: #94a3b8; line-height: 1.6; margin-bottom: 12px;">
+                        Reliable wholesale & dropshipping catalog with nationwide Cash on Delivery support and fast dispatch.
+                    </p>
+                    <div style="display: inline-flex; align-items: center; gap: 6px; background: #1e293b; color: #fbbf24; padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;">
+                        <i class="fas fa-shield-alt"></i> Cash on Delivery • Fast Dispatch
+                    </div>
+                </div>
+
+                <!-- Column 2: Quick Links -->
+                <div>
+                    <h4 style="color: #ffffff; font-size: 13px; font-weight: 800; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Quick Links</h4>
+                    <ul style="list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+                        <li><a href="dropshipping.html" style="color: #cbd5e1; text-decoration: none;"><i class="fas fa-angle-right" style="color: #f59e0b; margin-right: 6px;"></i>Dropship Catalog</a></li>
+                        <li><a href="contact.html" style="color: #cbd5e1; text-decoration: none;"><i class="fas fa-angle-right" style="color: #f59e0b; margin-right: 6px;"></i>Support & Contact Us</a></li>
+                        <li><button type="button" onclick="openStudentAuthModal()" style="background: none; border: none; color: #cbd5e1; padding: 0; font-size: 12px; cursor: pointer; text-align: left;"><i class="fas fa-angle-right" style="color: #f59e0b; margin-right: 6px;"></i>Reseller / Student Portal</button></li>
+                    </ul>
+                </div>
+
+                <!-- Column 3: Categories -->
+                <div>
+                    <h4 style="color: #ffffff; font-size: 13px; font-weight: 800; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Categories</h4>
+                    <ul style="list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+                        <li><a href="#dropshipProductsGrid" onclick="quickSelectCategory('Fashion & Apparel')" style="color: #cbd5e1; text-decoration: none;">Fashion & Apparel</a></li>
+                        <li><a href="#dropshipProductsGrid" onclick="quickSelectCategory('Electronics & Gadgets')" style="color: #cbd5e1; text-decoration: none;">Electronics & Gadgets</a></li>
+                        <li><a href="#dropshipProductsGrid" onclick="quickSelectCategory('Home & Kitchen')" style="color: #cbd5e1; text-decoration: none;">Home & Kitchen</a></li>
+                        <li><a href="#dropshipProductsGrid" onclick="quickSelectCategory('Accessories')" style="color: #cbd5e1; text-decoration: none;">Accessories</a></li>
+                    </ul>
+                </div>
+
+                <!-- Column 4: Customer Care -->
+                <div>
+                    <h4 style="color: #ffffff; font-size: 13px; font-weight: 800; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Customer Care</h4>
+                    <p style="font-size: 12px; color: #94a3b8; line-height: 1.6; margin-bottom: 8px;">
+                        <i class="fas fa-envelope" style="color: #f59e0b; margin-right: 6px;"></i>
+                        <a href="primetraders.express@gmail.com" style="color: #e2e8f0; text-decoration: none;">primetraders.express@gmail.com
+</a>
+                    </p>
+                    <p style="font-size: 12px; color: #e2e8f0; line-height: 1.8; margin-bottom: 10px;">
+                        <a href="https://wa.me/923313534676" target="_blank" style="color: #e2e8f0; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                            <i class="fab fa-whatsapp" style="color: #25d366; font-size: 15px;"></i> 0331-3534676
+                        </a>
+                        <br>
+                        <a href="https://wa.me/923150570090" target="_blank" style="color: #e2e8f0; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                            <i class="fab fa-whatsapp" style="color: #25d366; font-size: 15px;"></i> 0315-0570090
+                        </a>
+                    </p>
+                    <a href="contact.html" style="display: inline-flex; align-items: center; gap: 6px; background: #f59e0b; color: #0b132b; padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 800; text-decoration: none;">
+                        <i class="fas fa-headset"></i> Open Support Ticket
+                    </a>
+                </div>
+
+            </div>
+
+            <div style="padding-top: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #94a3b8;">
+                <span>© 2026 SA DROPSHIPPING. All rights reserved.</span>
+                <span>Shop Easy • Pay COD • Get on Time</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function quickSelectCategory(cat) {
+            const select = document.getElementById('headerCategorySelect');
+            if (select && typeof filterDropshipCatalog === 'function') {
+                select.value = cat;
+                filterDropshipCatalog();
+            }
+        }
+    </script>
+    <!-- Product Quick View Modal -->
+    <div id="productModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.75); z-index:99999; align-items:center; justify-content:center; padding:20px;">
+        <div style="background:#fff; border-radius:16px; max-width:850px; width:100%; max-height:90vh; overflow-y:auto; padding:28px; position:relative; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+            <button onclick="closeProductModal()" style="position:absolute; top:20px; right:20px; background:#f1f5f9; border:none; width:36px; height:36px; border-radius:50%; font-size:18px; cursor:pointer; color:#475569;">×</button>
+            
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:15px; padding-right:40px;">
+                <div>
+                    <span id="modalCategory" style="font-size:12px; font-weight:700; color:#64748b; text-transform:uppercase;">GENERAL</span>
+                    <h2 id="modalTitle" style="font-size:22px; color:#0f172a; margin-top:4px;">Product Title</h2>
+                </div>
+                <div style="text-align:right;">
+                    <div id="modalPrice" style="font-size:24px; font-weight:800; color:#0b132b;">PKR 0</div>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:24px; margin-top:20px;">
+                <div style="border:1px solid #e2e8f0; border-radius:12px; padding:15px; display:flex; align-items:center; justify-content:center; background:#fff; min-height:280px;">
+                    <img id="modalImg" src="" alt="Product" style="max-width:100%; max-height:260px; object-fit:contain;">
+                </div>
+
+                <div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:16px;">
+                        <div>
+                            <label style="font-size:11px; font-weight:700; color:#64748b; display:block; margin-bottom:4px;">SIZE:</label>
+                            <select id="modalSize" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                                <option>Free Size</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size:11px; font-weight:700; color:#64748b; display:block; margin-bottom:4px;">COLOR:</label>
+                            <select id="modalColor" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                                <option>Default / Assorted</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size:11px; font-weight:700; color:#64748b; display:block; margin-bottom:4px;">QTY:</label>
+                            <input type="number" id="modalQty" value="1" min="1" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px;">
+                        </div>
+                    </div>
+
+                    <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:6px;">Description:</label>
+                    <div id="modalDesc" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; font-size:13px; color:#334155; max-height:170px; overflow-y:auto; white-space:pre-line; line-height:1.6;">
+                        Product details loading...
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-top:24px; padding-top:16px; border-top:1px solid #e2e8f0;">
+                <button id="modalAddCartBtn" style="background:#ffffff; color:#0f172a; border:2px solid #0b132b; padding:12px; border-radius:8px; font-weight:700; font-size:15px; cursor:pointer;">
+                    <i class="fas fa-shopping-cart"></i> Add To Cart
+                </button>
+                <button id="modalBuyNowBtn" style="background:#0b132b; color:#ffffff; border:none; padding:12px; border-radius:8px; font-weight:700; font-size:15px; cursor:pointer;">
+                    <i class="fas fa-bolt" style="color:#f59e0b;"></i> Buy Now
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout Modal Popup -->
+    <div id="dropshipCheckoutModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999999; justify-content: center; align-items: center; font-family: sans-serif;">
+        <div style="background: #0b132b; border: 1px solid #1e293b; width: 450px; max-width: 90%; border-radius: 12px; padding: 24px; position: relative; color: #f8fafc; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);">
+            <button onclick="closeCheckoutModal()" style="position: absolute; top: 15px; right: 15px; background: none; border: none; color: #94a3b8; font-size: 20px; cursor: pointer;">×</button>
+            <h3 id="modalProductTitle" style="font-size: 16px; font-weight: 700; margin-bottom: 15px; color: #f59e0b; padding-right: 20px;">Product Title</h3>
+            
+            <form id="dropshipOrderForm" onsubmit="submitDropshipOrder(event)">
+                <div style="margin-bottom: 12px;">
+                    <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px;">Full Name *</label>
+                    <input type="text" id="modalCustName" required placeholder="e.g. Ali Khan" style="width: 100%; padding: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 13px;">
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                    <div>
+                        <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px;">Phone / Mobile (11 Digits) *</label>
+                        <input type="text" id="modalCustPhone" required placeholder="e.g. 03001234567" style="width: 100%; padding: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 13px;">
+                    </div>
+                    <div>
+                        <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px;">Destination City *</label>
+                        <input type="text" id="modalCustCity" required placeholder="e.g. Karachi" style="width: 100%; padding: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 13px;">
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 15px;">
+                    <label style="font-size: 11px; color: #94a3b8; display: block; margin-bottom: 4px;">Complete Delivery Address & Area *</label>
+                    <textarea id="modalCustAddress" required rows="2" placeholder="House #, Street, Area..." style="width: 100%; padding: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff; font-size: 13px; resize: none;"></textarea>
+                </div>
+
+                <div style="background: #1e293b; padding: 12px; border-radius: 8px; margin-bottom: 15px; font-size: 12px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px; color: #cbd5e1;">
+                        <span>Product Subtotal:</span>
+                        <strong id="modalSubtotalText">PKR 0</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px; color: #cbd5e1;">
+                        <span>Delivery Charges (DC):</span>
+                        <strong id="modalDeliveryText">PKR 200</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; border-top: 1px solid #334155; padding-top: 6px; color: #f59e0b; font-size: 14px; font-weight: 700;">
+                        <span>TOTAL COD AMOUNT:</span>
+                        <strong id="modalTotalText">PKR 0</strong>
+                    </div>
+                </div>
+
+                <button type="submit" id="modalSubmitBtn" style="width: 100%; background: #f59e0b; color: #0b132b; border: none; padding: 12px; border-radius: 6px; font-weight: 700; font-size: 14px; cursor: pointer;">
+                    <i class="fas fa-bolt"></i> SUBMIT ORDER TO MAIN DASHBOARD
+                </button>
+            </form>
+        </div>
+    </div>
+
+       <!-- STUDENT E-COMMERCE LOGIN / REGISTER POPUP MODAL -->
+    <div id="studentAuthModal" style="display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(6px); z-index: 999999; align-items: center; justify-content: center; padding: 16px; font-family: sans-serif;">
+        <div style="background: #0f172a; border: 1px solid #334155; padding: 28px; border-radius: 16px; max-width: 420px; width: 100%; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7); color: #f1f5f9; position: relative; max-height: 90vh; overflow-y: auto;">
+            <button type="button" onclick="closeStudentAuthModal()" style="position: absolute; top: 14px; right: 16px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; width: 30px; height: 30px; border-radius: 8px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;">×</button>
+
+            <div style="text-align: center; margin-bottom: 18px;">
+                <div style="display: inline-flex; background: #f59e0b; color: #020617; font-weight: 900; font-size: 22px; width: 46px; height: 46px; align-items: center; justify-content: center; border-radius: 12px; margin-bottom: 8px;">P</div>
+                <h2 style="font-size: 19px; font-weight: 900; letter-spacing: 1px; color: #ffffff; margin: 0; text-transform: uppercase;">SA DROPSHIPPING</h2>
+                <p style="font-size: 10px; color: #fbbf24; letter-spacing: 2px; font-weight: 700; margin: 4px 0 0; text-transform: uppercase;">E-Commerce Student Portal</p>
+            </div>
+
+            <div style="display: flex; border-bottom: 1px solid #334155; margin-bottom: 18px; font-size: 13px; font-weight: 700;">
+                <button type="button" id="tabStudentLogin" onclick="switchStudentTab('login')" style="flex: 1; padding: 10px; text-align: center; color: #fbbf24; border: none; border-bottom: 2px solid #fbbf24; background: transparent; cursor: pointer;">Student Login</button>
+                <button type="button" id="tabStudentRegister" onclick="switchStudentTab('register')" style="flex: 1; padding: 10px; text-align: center; color: #94a3b8; border: none; border-bottom: 2px solid transparent; background: transparent; cursor: pointer;">Register Student</button>
+            </div>
+
+            <form id="studentLoginForm" onsubmit="handleStudentLogin(event)" style="display: flex; flex-direction: column; gap: 14px; font-size: 12px;">
+                <div>
+                    <label style="display: block; color: #cbd5e1; margin-bottom: 6px; font-weight: 600;">Email Address</label>
+                    <div style="position: relative;">
+                        <i class="fas fa-envelope" style="position: absolute; left: 12px; top: 12px; color: #64748b;"></i>
+                        <input type="email" id="studentLoginEmail" placeholder="yousafansari@primetraders.com" required style="width: 100%; padding: 10px 10px 10px 36px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #ffffff; outline: none; box-sizing: border-box;">
+                    </div>
+                </div>
+                <div>
+                    <label style="display: block; color: #cbd5e1; margin-bottom: 6px; font-weight: 600;">Password</label>
+                    <div style="position: relative;">
+                        <i class="fas fa-lock" style="position: absolute; left: 12px; top: 12px; color: #64748b;"></i>
+                        <input type="password" id="studentLoginPassword" placeholder="••••••••" required style="width: 100%; padding: 10px 36px 10px 36px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #ffffff; outline: none; box-sizing: border-box;">
+                        <button type="button" onclick="toggleStudentPassword()" style="position: absolute; right: 10px; top: 10px; background: none; border: none; color: #94a3b8; cursor: pointer;">
+                            <i id="eyeIconStudent" class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <div style="text-align: right; margin-top: 6px;">
+                        <button type="button" onclick="handleForgotPassword()" style="background: none; border: none; color: #fbbf24; font-weight: 600; font-size: 11px; cursor: pointer;">Forgot Password?</button>
+                    </div>
+                </div>
+                <button type="submit" style="width: 100%; padding: 12px; background: #f59e0b; color: #020617; font-weight: 900; border: none; border-radius: 8px; font-size: 12px; text-transform: uppercase; cursor: pointer;">
+                    Sign In to Student Dashboard
+                </button>
+            </form>
+
+            <form id="studentRegisterForm" onsubmit="handleStudentRegister(event)" style="display: none; flex-direction: column; gap: 11px; font-size: 12px;">
+                <div style="width: 100%; padding: 8px; background: #fbbf24; color: #0f172a; border-radius: 8px; font-weight: 700; text-align: center; margin-bottom: 4px;">
+                    <div><i class="fas fa-user-graduate"></i> Welcome to Prime Dropshipping</div>
+                </div>
+                <div>
+                    <label style="display: block; color: #cbd5e1; margin-bottom: 4px; font-weight: 600;">Full Name *</label>
+                    <input type="text" id="regStudentName" placeholder="Ali Raza" required style="width: 100%; padding: 9px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #ffffff; box-sizing: border-box;">
+                </div>
+                <div>
+                    <label style="display: block; color: #cbd5e1; margin-bottom: 4px; font-weight: 600;">Business / Store Name *</label>
+                    <input type="text" id="regStudentBusinessName" placeholder="SA DROPSHIPPING" required style="width: 100%; padding: 9px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #ffffff; box-sizing: border-box;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div>
+                        <label style="display: block; color: #cbd5e1; margin-bottom: 4px; font-weight: 600;">Email *</label>
+                        <input type="email" id="regStudentEmail" placeholder="student@example.com" required style="width: 100%; padding: 9px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #ffffff; box-sizing: border-box;">
+                    </div>
+                    <div>
+                        <label style="display: block; color: #cbd5e1; margin-bottom: 4px; font-weight: 600;">Mobile *</label>
+                        <input type="text" id="regStudentPhone" placeholder="03XXXXXXXXX" required style="width: 100%; padding: 9px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #ffffff; box-sizing: border-box;">
+                    </div>
+                </div>
+                <div>
+                    <label style="display: block; color: #cbd5e1; margin-bottom: 4px; font-weight: 600;">Password *</label>
+                    <input type="password" id="regStudentPassword" placeholder="Minimum 6 characters" required style="width: 100%; padding: 9px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #ffffff; box-sizing: border-box;">
+                </div>
+                <button type="submit" id="regStudentSubmitBtn" style="width: 100%; padding: 12px; background: #f59e0b; color: #020617; font-weight: 900; border: none; border-radius: 8px; font-size: 12px; text-transform: uppercase; cursor: pointer; margin-top: 4px;">
+                    Create Student Account
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script type="module" src="js/dropshipping.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="dashboard.js?v=14.0"></script>
+    <script src="popup-kit.js"></script>
+
+    <script>
+        function openStudentAuthModal() { document.getElementById('studentAuthModal').style.display = 'flex'; }
+        function closeStudentAuthModal() { document.getElementById('studentAuthModal').style.display = 'none'; }
+
+        function openProductModal(product) {
+            document.getElementById('modalCategory').innerText = product.category || 'GENERAL';
+            document.getElementById('modalTitle').innerText = product.name || product.title || 'Product Details';
+            document.getElementById('modalPrice').innerText = 'PKR ' + (product.primeRate || product.price || 0);
+            document.getElementById('modalImg').src = product.image || product.imgUrl || '';
+            document.getElementById('modalDesc').innerText = product.description || 'No detailed description available for this item.';
+            
+            if(product.sizes) {
+                document.getElementById('modalSize').innerHTML = `<option>${product.sizes}</option>`;
+            }
+            if(product.colors) {
+                document.getElementById('modalColor').innerHTML = `<option>${product.colors}</option>`;
+            }
+
+            document.getElementById('modalAddCartBtn').onclick = function() {
+                if (typeof addToCart === 'function') addToCart(product.id);
+                closeProductModal();
+            };
+            document.getElementById('modalBuyNowBtn').onclick = function() {
+                if (typeof buyNow === 'function') buyNow(product.id);
+                closeProductModal();
+            };
+
+            document.getElementById('productModal').style.display = 'flex';
+        }
+
+        function closeProductModal() {
+            document.getElementById('productModal').style.display = 'none';
+        }
+
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('button')) return;
+            
+            const card = e.target.closest('.product-card');
+            if (card) {
+                const img = card.querySelector('img')?.src || '';
+                const title = card.querySelector('.product-title')?.innerText || card.querySelector('h3')?.innerText || 'Product Details';
+                const desc = card.getAttribute('data-desc') || card.querySelector('.product-desc')?.innerText || 'High-quality wholesale product available for dropshipping across Pakistan.';
+                const cat = card.getAttribute('data-category') || 'WHOLESALE ITEM';
+                
+                let price = '0';
+                const cardText = card.innerText;
+                const priceMatch = cardText.match(/PRIME RATE:\s*PKR\s*([\d,]+)/i) || cardText.match(/PKR\s*([\d,]+)/i);
+                if (priceMatch) price = priceMatch[1];
+
+                const cardCartBtn = card.querySelector('.btn-cart-sm') || card.querySelectorAll('button')[0];
+                const cardBuyBtn = card.querySelector('.btn-buynow-sm') || card.querySelectorAll('button')[1];
+
+                document.getElementById('modalCategory').innerText = cat;
+                document.getElementById('modalTitle').innerText = title;
+                document.getElementById('modalPrice').innerText = 'PKR ' + price;
+                document.getElementById('modalImg').src = img;
+                document.getElementById('modalDesc').innerText = desc;
+
+                document.getElementById('modalAddCartBtn').onclick = function() {
+                    closeProductModal();
+                    if (cardCartBtn) cardCartBtn.click();
+                };
+                document.getElementById('modalBuyNowBtn').onclick = function() {
+                    closeProductModal();
+                    if (cardBuyBtn) cardBuyBtn.click();
+                };
+
+                document.getElementById('productModal').style.display = 'flex';
+            }
+        });
+
+        function toggleStudentPassword() {
+            const passwordInput = document.getElementById('studentLoginPassword');
+            const eyeIcon = document.getElementById('eyeIconStudent');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeIcon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                eyeIcon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function switchStudentTab(tabName) {
+            const loginForm = document.getElementById('studentLoginForm');
+            const registerForm = document.getElementById('studentRegisterForm');
+            const tabLogin = document.getElementById('tabStudentLogin');
+            const tabRegister = document.getElementById('tabStudentRegister');
+
+            if (tabName === 'login') {
+                loginForm.style.display = 'flex';
+                registerForm.style.display = 'none';
+                tabLogin.style.color = '#fbbf24';
+                tabLogin.style.borderBottomColor = '#fbbf24';
+                tabRegister.style.color = '#94a3b8';
+                tabRegister.style.borderBottomColor = 'transparent';
+            } else {
+                loginForm.style.display = 'none';
+                registerForm.style.display = 'flex';
+                tabRegister.style.color = '#fbbf24';
+                tabRegister.style.borderBottomColor = '#fbbf24';
+                tabLogin.style.color = '#94a3b8';
+                tabLogin.style.borderBottomColor = 'transparent';
+            }
+        }
+        function filterDropshipCatalog() {
+            const searchVal = document.getElementById('headerSearchInput').value.toLowerCase().trim();
+            const selectElement = document.getElementById('headerCategorySelect');
+            const catVal = selectElement ? selectElement.value.toLowerCase().trim() : 'all';
+
+            const productCards = document.querySelectorAll('.product-card');
+            
+            productCards.forEach(card => {
+                const cardText = card.innerText.toLowerCase();
+                const titleElement = card.querySelector('.product-title') || card.querySelector('h3') || card.querySelector('h4');
+                const titleText = titleElement ? titleElement.innerText.toLowerCase() : '';
+
+                let detectedCategory = '';
+                if (cardText.includes('accessories')) detectedCategory = 'accessories';
+                else if (cardText.includes('fashion') || cardText.includes('apparel')) detectedCategory = 'fashion & apparel';
+                else if (cardText.includes('electronics') || cardText.includes('gadgets')) detectedCategory = 'electronics & gadgets';
+                else if (cardText.includes('home') || cardText.includes('kitchen')) detectedCategory = 'home & kitchen';
+
+                const matchesSearch = (searchVal === '' || titleText.includes(searchVal) || cardText.includes(searchVal));
+                const matchesCategory = (catVal === 'all' || detectedCategory === catVal || cardText.includes(catVal));
+
+                if (matchesSearch && matchesCategory) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+    </script>
+    
+    <script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modal = document.getElementById("studentAuthModal");
+    if (!modal) return;
+
+    const form = modal.querySelector("form");
+    if (!form) return;
+
+    form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const emailInput =
+            document.getElementById("studentLoginEmail") ||
+            form.querySelector('input[type="email"]');
+        const passInput =
+            document.getElementById("studentLoginPassword") ||
+            form.querySelector('input[type="password"]');
+
+        const email = emailInput ? emailInput.value.trim().toLowerCase() : "";
+        const pass = passInput ? passInput.value : "";
+
+        if (!email || !pass) {
+            alert("Email aur password enter karein.");
+            return;
+        }
+
+        try {
+            if (email === "yousafansari@primetraders.com") {
+                await auth.signInWithEmailAndPassword(email, pass);
+                window.location.href = "yousaf-dashboard.html";
+            }
+        } catch (err) {
+            alert("Login Error: " + err.message);
+        }
+    });
+});
+        (function captureDropshippingRef() {
+    const params = new URLSearchParams(window.location.search);
+    const refParam = (params.get("ref") || "").trim();
+    if (refParam) {
+        localStorage.setItem("pt_ref_code", refParam);
+        localStorage.setItem("pt_ref_link", window.location.href);
+    }
+})();
+</script>
+    <script>
+(function enforceYousafRedirectGuard() {
+    const TARGET_ADMIN_EMAIL = "yousafansari@primetraders.com";
+    const TARGET_DASHBOARD = "yousaf-dashboard.html";
+
+    function checkAndRoute(user) {
+        if (user && (user.email || "").trim().toLowerCase() === TARGET_ADMIN_EMAIL) {
+            if (!window.location.pathname.endsWith(TARGET_DASHBOARD)) {
+                window.location.replace(TARGET_DASHBOARD);
+            }
+        }
+    }
+
+    // 1. Firebase auth state listener (runs automatically on login & page reload)
+    const waitForFirebase = setInterval(() => {
+        if (window.firebase && firebase.apps && firebase.apps.length > 0) {
+            clearInterval(waitForFirebase);
+            firebase.auth().onAuthStateChanged((user) => {
+                checkAndRoute(user);
+            });
+        }
+    }, 150);
+
+    // 2. Fallback: Catch form submit inside dropshipping.html student login modal
+    document.addEventListener("submit", (e) => {
+        const emailInput = e.target.querySelector('input[type="email"]');
+        if (emailInput && emailInput.value.trim().toLowerCase() === TARGET_ADMIN_EMAIL) {
+            setTimeout(() => {
+                const currentUser = window.firebase && firebase.auth().currentUser;
+                if (currentUser) checkAndRoute(currentUser);
+            }, 1200);
+        }
+    }, true);
+})();
+</script>
+    <script id="ptDropshipPublicNaDisplay">
+(function formatDropshipCards() {
+  function runFormat() {
+    const grid = document.getElementById("dropshipProductsGrid");
+    if (!grid) return;
+
+    grid.querySelectorAll("div, span, p, strong, b").forEach((el) => {
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+
+      if (/^PRIME RATE:?$/i.test(txt)) {
+        const next = txt.replace(/PRIME RATE/i, "OUR RATE");
+        if (el.textContent !== next) el.textContent = next;
+      } else if (/^PKR\s*0(\.0+)?$/i.test(txt) || /^N\/A$/i.test(txt)) {
+        if (el.textContent !== "N/A") el.textContent = "N/A";
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    runFormat();
+    const grid = document.getElementById("dropshipProductsGrid");
+    if (!grid) return;
+
+    let timer = null;
+    new MutationObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(runFormat, 80);
+    }).observe(grid, { childList: true, subtree: true });
+  });
+})();
+</script>
+    <script id="ptOrderResellerVerify">
+(function attachOrderResellerVerification() {
+  const UI_ID = "ptResellerOrderAuthBox";
+
+  function ensureAuthFields() {
+    const submitBtn = Array.from(document.querySelectorAll("button")).find((b) =>
+      /submit order to main dashboard/i.test((b.textContent || "").trim())
+    );
+    if (!submitBtn || document.getElementById(UI_ID)) return;
+
+    const box = document.createElement("div");
+    box.id = UI_ID;
+    box.style.cssText =
+      "margin-top:14px;padding:12px;border-radius:10px;background:#0f172a;border:1px solid #334155;";
+
+    box.innerHTML = `
+      <div style="font-size:11px;font-weight:800;color:#f59e0b;text-transform:uppercase;margin-bottom:8px;">
+        Reseller Verification Required
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input id="ptVerifyEmail" type="email" placeholder="Registered Email ID"
+          style="padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;font-size:12px;" />
+        <input id="ptVerifyPassword" type="password" placeholder="Account Password"
+          style="padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;font-size:12px;" />
+      </div>
+      <div id="ptVerifyStatus" style="font-size:11px;color:#94a3b8;margin-top:6px;"></div>
+    `;
+
+    submitBtn.parentNode.insertBefore(box, submitBtn);
+  }
+
+  async function verifyRegisteredReseller(email, password) {
+    const cleanEmail = (email || "").trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      throw new Error("Please enter both registered Email ID and Password.");
+    }
+
+    if (window.firebase && firebase.auth) {
+      const cred = await firebase.auth().signInWithEmailAndPassword(cleanEmail, password);
+      const user = cred.user;
+
+      if (firebase.firestore) {
+        const db = firebase.firestore();
+
+        // 1. Pehle students / reseller portal mein check karein
+        const studentSnap = await db.collection("students").doc(user.uid).get();
+        if (studentSnap.exists) {
+          const data = studentSnap.data() || {};
+          return {
+            uid: user.uid,
+            email: user.email || cleanEmail,
+            resellerName: data.name || data.studentName || data.businessName || cleanEmail,
+            role: "reseller",
+            status: data.status || "active"
+          };
+        }
+
+        // 2. Agar students mein nahi hai to admins collection check karein
+        const adminSnap = await db.collection("admins").doc(user.uid).get();
+        if (adminSnap.exists || cleanEmail.startsWith("admin@")) {
+          const adminData = adminSnap.exists ? (adminSnap.data() || {}) : {};
+          return {
+            uid: user.uid,
+            email: user.email || cleanEmail,
+            resellerName: adminData.name || "Admin (" + cleanEmail + ")",
+            role: "admin",
+            status: "active"
+          };
+        }
+
+        throw new Error("This account is not registered in the Reseller/Student portal.");
+      }
+
+      return {
+        uid: user.uid,
+        email: user.email || cleanEmail,
+        resellerName: user.displayName || cleanEmail,
+        role: cleanEmail.startsWith("admin@") ? "admin" : "reseller",
+        status: "active"
+      };
+    }
+
+    throw new Error("Verification service is not initialized.");
+  }
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button");
+    if (!btn || !/submit order to main dashboard/i.test((btn.textContent || "").trim())) return;
+    if (btn.dataset.ptVerifiedPass === "1") {
+      delete btn.dataset.ptVerifiedPass;
+      return;
+    }
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const statusEl = document.getElementById("ptVerifyStatus");
+    const emailVal = (document.getElementById("ptVerifyEmail")?.value || "").trim();
+    const passVal = document.getElementById("ptVerifyPassword")?.value || "";
+
+    try {
+      if (statusEl) {
+        statusEl.style.color = "#fbbf24";
+        statusEl.textContent = "Verifying registered reseller account...";
+      }
+
+      const reseller = await verifyRegisteredReseller(emailVal, passVal);
+      window.__PT_VERIFIED_RESELLER__ = reseller;
+
+      if (window.ptTraceResellerOrder) {
+        window.ptTraceResellerOrder(reseller, btn.closest("[role='dialog'], .modal, form, main") || document.body);
+      }
+
+      if (statusEl) {
+        statusEl.style.color = "#34d399";
+        statusEl.textContent = "Verified: " + reseller.resellerName + " (" + reseller.email + ")";
+      }
+
+      btn.dataset.ptVerifiedPass = "1";
+      btn.click();
+    } catch (err) {
+      if (statusEl) {
+        statusEl.style.color = "#f87171";
+        statusEl.textContent = err.message || "Verification failed. Only registered users can submit.";
+      }
+    }
+  }, true);
+
+  setInterval(ensureAuthFields, 400);
+})();
+</script>
+      <script id="ptSaAuthModalThemeSync">
+(function syncSaAuthModalTheme() {
+  const BRAND_NAME = "SA Dropshipping";
+  const PORTAL_SUBTITLE = "RESELLER PORTAL";
+
+  const SA_MODAL_LOGO_SVG = `
+    <svg viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg" style="height:66px;width:74px;background:linear-gradient(145deg,#ffffff 0%,#f8fafc 100%);border-radius:14px;padding:4px 5px;border:1.5px solid rgba(56,189,248,0.55);box-shadow:0 8px 22px rgba(2,6,23,0.55);display:block;margin:0 auto;">
+      <defs>
+        <linearGradient id="saModalBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="50%" stop-color="#0284c7"/>
+          <stop offset="100%" stop-color="#1e40af"/>
+        </linearGradient>
+        <linearGradient id="saModalDarkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#0f172a"/>
+          <stop offset="100%" stop-color="#1e293b"/>
+        </linearGradient>
+        <linearGradient id="saModalGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f59e0b"/>
+          <stop offset="100%" stop-color="#ea580c"/>
+        </linearGradient>
+      </defs>
+
+      <path d="M52,90 A58,58 0 0,1 168,90 Z" fill="url(#saModalBlueGrad)"/>
+      <path d="M74,50 Q86,42 96,53 Q92,66 78,64 Z" fill="#e0f2fe" opacity="0.9"/>
+      <path d="M116,40 Q138,36 148,52 Q142,66 126,62 Q118,54 116,40 Z" fill="#e0f2fe" opacity="0.9"/>
+      <path d="M134,66 Q152,64 158,80 L138,82 Z" fill="#e0f2fe" opacity="0.9"/>
+
+      <path d="M20,100 C6,74 44,40 104,32 C54,46 28,72 38,92 C43,100 54,102 66,100 C46,110 26,110 20,100 Z" fill="url(#saModalBlueGrad)"/>
+      <path d="M178,54 C198,68 198,94 172,108 C188,92 188,70 174,58 Z" fill="url(#saModalGoldGrad)"/>
+
+      <rect x="44" y="61" width="132" height="56" rx="10" fill="#ffffff"/>
+      <text x="52" y="110" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="58" font-style="italic" fill="#090d16">S</text>
+      <text x="106" y="110" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="58" font-style="italic" fill="url(#saModalBlueGrad)">A</text>
+
+      <text x="110" y="136" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="23" letter-spacing="-0.3">
+        <tspan fill="#090d16">Drop</tspan><tspan fill="#0284c7">shipping</tspan>
+      </text>
+
+      <line x1="20" y1="153" x2="42" y2="153" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="46" y="143" width="128" height="20" rx="10" fill="url(#saModalDarkGrad)"/>
+      <text x="110" y="156.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="11" letter-spacing="0.5" fill="#38bdf8">SHOP WORLDWIDE</text>
+      <line x1="178" y1="153" x2="200" y2="153" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+
+      <line x1="68" y1="175" x2="94" y2="175" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="62" y1="181" x2="94" y2="181" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="72" y1="187" x2="94" y2="187" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="96" y="169" width="30" height="19" rx="2.5" fill="url(#saModalBlueGrad)"/>
+      <path d="M126,174 L137,174 L141,181 L141,188 L126,188 Z" fill="#090d16"/>
+      <polygon points="128,176 135,176 138,180 128,180" fill="#ffffff"/>
+      <circle cx="105" cy="190" r="4.2" fill="#090d16"/>
+      <circle cx="105" cy="190" r="1.7" fill="#ffffff"/>
+      <circle cx="134" cy="190" r="4.2" fill="#090d16"/>
+      <circle cx="134" cy="190" r="1.7" fill="#ffffff"/>
+    </svg>
+  `;
+
+  const EXACT_LAMP_SVG = `
+    <svg viewBox="0 0 380 480" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block;">
+      <defs>
+        <radialGradient id="exLampGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+          <stop offset="35%" stop-color="#f59e0b" stop-opacity="0.55"/>
+          <stop offset="70%" stop-color="#d97706" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="exLampBeam" x1="25%" y1="22%" x2="95%" y2="85%">
+          <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.32"/>
+          <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.1"/>
+          <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="exArmGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#64748b"/>
+          <stop offset="45%" stop-color="#1e293b"/>
+          <stop offset="100%" stop-color="#090d16"/>
+        </linearGradient>
+        <linearGradient id="exShadeGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stop-color="#475569"/>
+          <stop offset="50%" stop-color="#1e293b"/>
+          <stop offset="100%" stop-color="#050811"/>
+        </linearGradient>
+        <linearGradient id="exGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="50%" stop-color="#f59e0b"/>
+          <stop offset="100%" stop-color="#b45309"/>
+        </linearGradient>
+        <linearGradient id="exInnerShade" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f59e0b"/>
+          <stop offset="100%" stop-color="#78350f"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Warm Light Cone -->
+      <polygon points="215,152 380,210 380,455 155,410" fill="url(#exLampBeam)"/>
+      <circle cx="222" cy="162" r="120" fill="url(#exLampGlow)"/>
+
+      <!-- Ground Shadow -->
+      <ellipse cx="145" cy="442" rx="105" ry="15" fill="#000000" opacity="0.72"/>
+
+      <!-- Base -->
+      <ellipse cx="145" cy="432" rx="88" ry="13" fill="url(#exArmGrad)"/>
+      <ellipse cx="145" cy="428" rx="82" ry="10" fill="none" stroke="url(#exGoldGrad)" stroke-width="2.5"/>
+      <ellipse cx="145" cy="422" rx="26" ry="6" fill="#0f172a"/>
+
+      <!-- Lower Arm -->
+      <line x1="145" y1="420" x2="124" y2="275" stroke="#030712" stroke-width="18" stroke-linecap="round"/>
+      <line x1="145" y1="420" x2="124" y2="275" stroke="url(#exArmGrad)" stroke-width="13" stroke-linecap="round"/>
+      <line x1="141" y1="418" x2="120" y2="273" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" opacity="0.45"/>
+
+      <!-- Center Hinge Joint -->
+      <circle cx="124" cy="275" r="28" fill="url(#exGoldGrad)"/>
+      <circle cx="124" cy="275" r="19" fill="#0f172a"/>
+      <circle cx="124" cy="275" r="8" fill="url(#exGoldGrad)"/>
+
+      <!-- Upper Arm -->
+      <line x1="124" y1="275" x2="192" y2="122" stroke="#030712" stroke-width="17" stroke-linecap="round"/>
+      <line x1="124" y1="275" x2="192" y2="122" stroke="url(#exArmGrad)" stroke-width="12" stroke-linecap="round"/>
+      <line x1="188" y1="122" x2="215" y2="108" stroke="url(#exArmGrad)" stroke-width="13" stroke-linecap="round"/>
+
+      <!-- Top Joint -->
+      <circle cx="192" cy="122" r="13" fill="url(#exGoldGrad)"/>
+      <circle cx="192" cy="122" r="5" fill="#0f172a"/>
+
+      <!-- Pull Cord & Teardrop -->
+      <line x1="214" y1="168" x2="214" y2="295" stroke="#fbbf24" stroke-width="2.6"/>
+      <path d="M214,292 C222,305 222,317 214,321 C206,317 206,305 214,292 Z" fill="url(#exGoldGrad)"/>
+
+      <!-- Bulb + 'M' Emblem -->
+      <circle cx="216" cy="156" r="22" fill="#fef08a"/>
+      <circle cx="216" cy="156" r="16" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+      <text x="216" y="162" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="16" fill="#d97706">M</text>
+
+      <!-- Lampshade -->
+      <path d="M174,104 C205,64 285,84 286,166 L176,118 Z" fill="url(#exShadeGrad)"/>
+      <path d="M176,118 L286,166" stroke="url(#exGoldGrad)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M180,117 L282,162" stroke="url(#exInnerShade)" stroke-width="6" opacity="0.55"/>
+      <path d="M196,92 C224,78 260,92 272,122" fill="none" stroke="#e2e8f0" stroke-width="3.5" stroke-linecap="round" opacity="0.6"/>
+    </svg>
+  `;
+
+  function injectModalThemeCss() {
+    if (document.getElementById("ptSaModalThemeCss")) return;
+    const style = document.createElement("style");
+    style.id = "ptSaModalThemeCss";
+    style.textContent = `
+      .pt-sa-star-dot {
+        position: fixed !important;
+        border-radius: 9999px !important;
+        pointer-events: none !important;
+        z-index: 9991 !important;
+      }
+      .pt-sa-lamp-wrap {
+        position: fixed !important;
+        right: clamp(14px, 3vw, 48px) !important;
+        bottom: clamp(10px, 3vh, 26px) !important;
+        width: clamp(270px, 28vw, 390px) !important;
+        height: clamp(360px, 60vh, 520px) !important;
+        z-index: 9992 !important;
+        pointer-events: none !important;
+        filter: drop-shadow(0 16px 34px rgba(0, 0, 0, 0.78)) !important;
+      }
+      .pt-sa-auth-card {
+        position: relative !important;
+        z-index: 9998 !important;
+        background: linear-gradient(165deg, #0b1324 0%, #070d19 100%) !important;
+        border: 1px solid rgba(56, 189, 248, 0.28) !important;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8) !important;
+        border-radius: 18px !important;
+      }
+      .pt-sa-auth-card input {
+        background: #020617 !important;
+        border-color: #1e293b !important;
+        color: #f8fafc !important;
+        border-radius: 10px !important;
+      }
+      .pt-sa-auth-card input:focus {
+        border-color: #38bdf8 !important;
+        outline: none !important;
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16) !important;
+      }
+      .pt-sa-auth-submit {
+        background: linear-gradient(90deg, #f59e0b 0%, #d97706 100%) !important;
+        color: #071124 !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.4px !important;
+        border-radius: 10px !important;
+        box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28) !important;
+      }
+      @media (max-width: 900px) {
+        .pt-sa-lamp-wrap {
+          display: none !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function findStrictlyVisibleAuthModalCard() {
+    const pwdInputs = Array.from(document.querySelectorAll("input[type='password']"));
+    for (const pwd of pwdInputs) {
+      if (pwd.offsetParent === null) continue;
+      let el = pwd.parentElement;
+      for (let i = 0; i < 8 && el && el !== document.body; i++) {
+        const st = window.getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        const isVisible =
+          st.display !== "none" &&
+          st.visibility !== "hidden" &&
+          parseFloat(st.opacity || "1") > 0.1 &&
+          rect.width > 250 &&
+          rect.width < window.innerWidth * 0.92 &&
+          rect.height > 250;
+
+        if (isVisible) {
+          const hasEmail = !!el.querySelector("input[type='email'], input[name*='email' i], input[placeholder*='email' i]");
+          const hasBtn = !!el.querySelector("button");
+          if (hasEmail && hasBtn) {
+            return el;
+          }
+        }
+        el = el.parentElement;
+      }
+    }
+    return null;
+  }
+
+  function removeLampAndStars() {
+    document.querySelectorAll(".pt-sa-lamp-wrap, .pt-sa-star-dot").forEach((n) => n.remove());
+  }
+
+  function renderLampAndStars(card) {
+    if (document.getElementById("ptSaLampWrap")) return;
+
+    const scatteredDots = [
+      [6, 13, 2.2, "#fbbf24", 0.72], [17, 25, 1.7, "#e2e8f0", 0.55], [28, 10, 2.8, "#f59e0b", 0.8],
+      [42, 17, 1.8, "#cbd5e1", 0.5], [56, 9, 2.4, "#fde047", 0.72], [71, 15, 2.6, "#fbbf24", 0.7],
+      [85, 11, 2.0, "#e2e8f0", 0.58], [93, 24, 2.5, "#f59e0b", 0.74], [11, 50, 2.0, "#fde047", 0.65],
+      [23, 63, 1.6, "#e2e8f0", 0.48], [36, 39, 2.3, "#fbbf24", 0.7], [51, 56, 1.8, "#cbd5e1", 0.52],
+      [67, 44, 2.7, "#f59e0b", 0.78], [81, 48, 1.9, "#e2e8f0", 0.58], [92, 62, 2.4, "#fbbf24", 0.72],
+      [8, 82, 2.5, "#f59e0b", 0.74], [22, 87, 1.7, "#e2e8f0", 0.55], [47, 83, 2.6, "#fde047", 0.75],
+      [64, 85, 1.9, "#cbd5e1", 0.55], [88, 78, 2.5, "#fbbf24", 0.72]
+    ];
+
+    scatteredDots.forEach(([x, y, size, color, op]) => {
+      const dot = document.createElement("span");
+      dot.className = "pt-sa-star-dot";
+      dot.style.left = x + "%";
+      dot.style.top = y + "%";
+      dot.style.width = size + "px";
+      dot.style.height = size + "px";
+      dot.style.background = color;
+      dot.style.opacity = String(op);
+      dot.style.boxShadow = `0 0 ${Math.max(4, size * 2.5)}px ${color}`;
+      document.body.appendChild(dot);
+    });
+
+    const lampWrap = document.createElement("div");
+    lampWrap.id = "ptSaLampWrap";
+    lampWrap.className = "pt-sa-lamp-wrap";
+    lampWrap.innerHTML = EXACT_LAMP_SVG.trim();
+    document.body.appendChild(lampWrap);
+
+    if (card && card.parentElement && card.parentElement !== document.body) {
+      card.parentElement.style.zIndex = "9995";
+    }
+  }
+
+  function applyBrandingToCard(card) {
+    card.classList.add("pt-sa-auth-card");
+
+    const pBadge = Array.from(card.querySelectorAll("div, span, a")).find(
+      (el) => el.children.length === 0 && (el.textContent || "").trim() === "P"
+    );
+    if (pBadge) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "pt-sa-modal-logo";
+      wrapper.style.cssText = "margin-bottom:10px;display:flex;justify-content:center;";
+      wrapper.innerHTML = SA_MODAL_LOGO_SVG.trim();
+      pBadge.replaceWith(wrapper);
+    } else if (!card.querySelector(".pt-sa-modal-logo")) {
+      const brandTitleEl = Array.from(card.querySelectorAll("h1, h2, h3, h4, p, div, span")).find(
+        (el) => el.children.length === 0 && /^(SA DROPSHIPPING|sa dropshipping)$/i.test((el.textContent || "").trim())
+      );
+      if (brandTitleEl && brandTitleEl.parentElement) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "pt-sa-modal-logo";
+        wrapper.style.cssText = "margin-bottom:10px;display:flex;justify-content:center;";
+        wrapper.innerHTML = SA_MODAL_LOGO_SVG.trim();
+        brandTitleEl.parentElement.insertBefore(wrapper, brandTitleEl);
+      }
+    }
+
+    const leafEls = Array.from(card.querySelectorAll("h1, h2, h3, h4, p, span, button, a, label"))
+      .filter((el) => el.children.length === 0 && !el.closest(".pt-sa-modal-logo"));
+
+    leafEls.forEach((el) => {
+      const txt = (el.textContent || "").trim();
+      if (!txt) return;
+
+      if (/^SA DROPSHIPPING$/i.test(txt)) {
+        el.textContent = BRAND_NAME;
+        el.style.color = "#ffffff";
+        el.style.fontWeight = "900";
+        el.style.letterSpacing = "0.4px";
+      } else if (/e-?commerce student portal/i.test(txt)) {
+        el.textContent = PORTAL_SUBTITLE;
+        el.style.color = "#38bdf8";
+        el.style.fontWeight = "800";
+        el.style.letterSpacing = "1.6px";
+      } else if (/^student login$/i.test(txt)) {
+        el.textContent = "Reseller Login";
+      } else if (/^register student$/i.test(txt)) {
+        el.textContent = "Register Reseller";
+      } else if (/sign in to student dashboard/i.test(txt)) {
+        el.textContent = "SIGN IN TO RESELLER DASHBOARD";
+        el.classList.add("pt-sa-auth-submit");
+      } else if (/sign in|dashboard/i.test(txt) && el.tagName === "BUTTON") {
+        el.classList.add("pt-sa-auth-submit");
+      }
+    });
+  }
+
+  function syncState() {
+    injectModalThemeCss();
+    const visibleCard = findStrictlyVisibleAuthModalCard();
+    if (visibleCard) {
+      renderLampAndStars(visibleCard);
+      applyBrandingToCard(visibleCard);
+    } else {
+      removeLampAndStars();
+    }
+  }
+
+  document.addEventListener("click", () => {
+    removeLampAndStars();
+    setTimeout(syncState, 120);
+    setTimeout(syncState, 320);
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(syncState, 200), { once: true });
+  } else {
+    setTimeout(syncState, 200);
+  }
+})();
+</script>
+</body>
+</html>
