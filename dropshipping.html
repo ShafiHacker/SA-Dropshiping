@@ -1778,5 +1778,24 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 })();
 </script>
+        <script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const trackUrl = "https://shafihacker.github.io/Prime-Traders/";
+    const trackElements = document.querySelectorAll("a, button");
+
+    trackElements.forEach((el) => {
+      if (el.textContent && el.textContent.trim().toLowerCase().includes("track order")) {
+        if (el.tagName === "A") {
+          el.setAttribute("href", trackUrl);
+        }
+        el.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          window.location.href = trackUrl;
+        }, true);
+      }
+    });
+  });
+</script>
 </body>
 </html>
